@@ -1,4 +1,4 @@
-import { MODULE_ID, warn } from "./util.mjs";
+import { MODULE_ID, isCharacter, warn } from "./util.mjs";
 
 /*
  * History lives in one JSON file per character: worlds/<world>/pc-history/<actorId>.json.
@@ -139,8 +139,14 @@ async function ensureDir() {
  * Write an actor's history file and bump the revision on the actor in the same update as `actorUpdates`.
  * GM only. Callers serialize per actor.
  */
+export function isCurrentHistoryActor(actor) {
+  return isCharacter(actor) && !actor.isToken && game.actors.get(actor.id) === actor;
+}
+
 export async function writeData(actor, data, actorUpdates={}) {
+  if ( !isCurrentHistoryActor(actor) ) return null;
   await ensureDir();
+  if ( !isCurrentHistoryActor(actor) ) return null;
   const FP = filePicker();
   // Past both the link's revision and the file's own: an imported actor can carry an older revision, and reusing a
   // number other clients have already cached would leave them showing the old history.
@@ -156,12 +162,19 @@ export async function writeData(actor, data, actorUpdates={}) {
   if ( !res || (res.status && (res.status !== "success")) ) {
     throw new Error(res?.message ?? `Could not write ${path}`);
   }
+  if ( !isCurrentHistoryActor(actor) ) return null;
+  try {
+    await actor.update({
+      ...actorUpdates,
+      [`flags.${MODULE_ID}.store.file`]: path,
+      [`flags.${MODULE_ID}.store.rev`]: rev
+    }, { kgPcHistory: true });
+  } catch(err) {
+    if ( !isCurrentHistoryActor(actor) ) return null;
+    throw err;
+  }
+  if ( !isCurrentHistoryActor(actor) ) return null;
   cache.set(actor.uuid, { key: `${path}@${rev}`, data: out });
-  await actor.update({
-    ...actorUpdates,
-    [`flags.${MODULE_ID}.store.file`]: path,
-    [`flags.${MODULE_ID}.store.rev`]: rev
-  }, { kgPcHistory: true });
   return out;
 }
 

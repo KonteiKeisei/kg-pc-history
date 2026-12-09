@@ -43,7 +43,7 @@ export function setting(key) {
 }
 
 export function isCharacter(actor) {
-  return actor?.documentName === "Actor" && actor.type === "character";
+  return actor?.documentName === "Actor" && actor.type === "character" && !actor.isPolymorphed;
 }
 
 export function renderTemplate(path, data) {

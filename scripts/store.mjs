@@ -1,5 +1,5 @@
 import { ABILITIES, MODULE_ID, abilityAbbr, charLevelFor, isCharacter, warn } from "./util.mjs";
-import { getPending, getStore, loadData, writeData } from "./storage.mjs";
+import { getPending, getStore, isCurrentHistoryActor, loadData, writeData } from "./storage.mjs";
 import {
   MODE_LABELS, POINT_BUY_MAX, POINT_BUY_MIN, STANDARD_ARRAY, allowedModes, allowedRollMethods,
   existingBonuses, getMethod, keptSets, methodLabel, pointBuyBudget, pointBuySpent, postRollCard, rerollState, rollSets
@@ -466,6 +466,12 @@ async function flushGM(uuid) {
   await withLock(uuid, async () => {
     const actor = q.actor;
     const finish = r => q.items.forEach(it => it.resolve(typeof r === "function" ? r(it) : r));
+    const fromPending = q.items.filter(it => it.source === "pending").map(it => it.op.id);
+    const unavailable = () => {
+      fromPending.forEach(id => queuedPending.delete(id));
+      finish({ ok: false, error: "The character is no longer available." });
+    };
+    if ( !isCurrentHistoryActor(actor) ) return unavailable();
     let data;
     try {
       data = foundry.utils.deepClone(await loadData(actor, { fresh: true }));
@@ -502,16 +508,19 @@ async function flushGM(uuid) {
       }
     }
 
-    const fromPending = q.items.filter(it => it.source === "pending").map(it => it.op.id);
     if ( fromPending.length ) {
       actorUpdates[`flags.${MODULE_ID}.store.pending`] = getPending(actor).filter(o => !fromPending.includes(o.id));
       fromPending.forEach(id => queuedPending.delete(id));
     }
 
     try {
-      if ( changed ) await writeData(actor, data, actorUpdates);
+      if ( !isCurrentHistoryActor(actor) ) return unavailable();
+      if ( changed ) {
+        if ( !await writeData(actor, data, actorUpdates) ) return unavailable();
+      }
       else if ( Object.keys(actorUpdates).length ) await actor.update(actorUpdates, { kgPcHistory: true });
     } catch(err) {
+      if ( !isCurrentHistoryActor(actor) ) return unavailable();
       console.error(`${MODULE_ID} | Could not save history for ${actor.name}`, err);
       ui.notifications.error(`PC History: could not save the history file for ${actor.name}. ${err.message}`);
       finish({ ok: false, error: err.message });
@@ -684,11 +693,12 @@ export function flushAllPending() {
  * own history file with the same contents, so the two characters never write to one file.
  */
 export async function adoptCopiedHistory(actor) {
-  if ( !isActiveGM() || !isCharacter(actor) ) return;
+  if ( !isActiveGM() || !isCurrentHistoryActor(actor) ) return;
   const s = getStore(actor);
   // Its own file already (any letter case: earlier versions wrote mixed-case names), or nothing to copy.
   if ( !s.file || s.file.toLowerCase().endsWith(`/${actor.id.toLowerCase()}.json`) ) return;
   await withLock(actor.uuid, async () => {
+    if ( !isCurrentHistoryActor(actor) ) return;
     const data = foundry.utils.deepClone(await loadData(actor, { fresh: true }));
     if ( data._loadError ) return;
     data.copiedFrom = s.file;

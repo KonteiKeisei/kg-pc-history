@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.10
+
+- Skip history tracking for temporary Wild Shape and Polymorph actors.
+- Stop queued saves when the actor has been deleted.
+
 ## 1.0.9
 
 - KG Skill Trees support: items a skill tree node grants (feats, spells, equipment, summon features) are recorded as

@@ -6,12 +6,15 @@ import { patchCoreSheet, promptOnCreate, registerSheetHooks, registerTidy } from
 import { GenerationApp } from "./apps/generation-app.mjs";
 import { offerOnCreate, registerHandoff } from "./handoff.mjs";
 
+import { registerHitPointRollLock } from "./hp-roll-lock.mjs";
+
 // Tidy fires its ready hook during its own setup; listen before anything else runs.
 registerTidy();
 
 Hooks.once("init", () => {
   registerSettings();
   registerTracking();
+  registerHitPointRollLock();
   registerSheetHooks();
   if ( !patchCoreSheet() ) Hooks.once("setup", patchCoreSheet);
 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.11
+
+- Keep the first HP roll for each class level and lock the HP controls after rolling. Enabled by default in module settings.
+
 ## 1.0.10
 
 - Skip history tracking for temporary Wild Shape and Polymorph actors.

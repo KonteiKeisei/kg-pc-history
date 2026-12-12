@@ -66,6 +66,11 @@ export function registerSettings() {
       never: "Never (use the History tab)"
     }
   });
+  game.settings.register(MODULE_ID, "lockHitPointRolls", {
+    name: "Keep First Advancement HP Roll",
+    hint: "Keep the first hit point roll for each class level and lock the controls after rolling.",
+    scope: "world", config: true, type: Boolean, default: true
+  });
   game.settings.register(MODULE_ID, "trackAdvancement", {
     name: "Record Advancement",
     hint: "Record what each level up, species, background, class and feat changed, and where it came from.",
